@@ -1,0 +1,63 @@
+# Imputation of Longitudinal Laboratory Measurements in MIMIC-IV
+
+**Justin Yan · Department of Statistics, University of Connecticut · Statistical Computing Project**
+
+This project asks how accurately four daily laboratory maxima can be recovered from missing readings and right-censored reports. It evaluates six methods against known values and fits a Bayesian matrix Student-t model to the original inpatient records in the 100-patient MIMIC-IV demo.
+
+## Explore
+
+- [Technical explorer](index.html) — Compare six models by day or biomarker, inspect predictive intervals and histograms, and open **Full data · 100 patients** for synchronized four-lab patient charts.
+- [Public patient explorer](public.html) — Explore measured and estimated readings in lab units, with a short accuracy check.
+- [Six-model analysis report](analysis/six_methods.html) and [presentation](presentation/six_methods.html).
+
+Both explorers work offline after download. The root index is the entry point for a repository-root GitHub Pages deployment.
+
+## Cohorts and findings
+
+| Cohort | Patients | Analysis |
+|---|---:|---|
+| Known-answer benchmark | 53 | Four labs on five complete days. Of 1,060 measurements, 599 remain exact, 240 are hidden, and 221 become lower bounds. |
+| Original inpatient records | 100 | Longest admission per patient. 73 stays lasted at least 120 hours. Partial inpatient days are included. |
+
+The six methods are within-patient mean, last observation carried forward, censored vector normal, censored matrix normal, censored matrix contaminated normal and censored matrix Student-t. In this single-mask benchmark, combined log-scale RMSE was 0.322 for Student-t and 0.328 for matrix normal. The Student-t intervals covered 423 of 461 hidden originals. Their median full width was about 67% of the original value.
+
+The full-cohort application preserves 1,626 recorded daily maxima and estimates 270 missing inpatient values. Of those estimates, 238 use patient-specific observations and 32 use cohort information alone. The two patients in the latter group had no linked values for these four labs. The 104 post-discharge slots have no predictions. The intervals include uncertainty in model parameters and missing values. Actual missing readings have no known original for validation.
+
+## Files
+
+| Location | Contents |
+|---|---|
+| [analysis/six_methods.Rmd](analysis/six_methods.Rmd) | Current benchmark notebook with fit wrappers, Bayesian counterparts, masking and scoring |
+| [scripts](scripts) | Original-record fit, benchmark runner and CSV-to-HTML builder |
+| [results/benchmark](results/benchmark) | Cell-level predictions, posterior intervals, precision, CRPS, alert F1, LPML, WAIC and patient CPO |
+| [results/original](results/original) | Full panel, predictions for missing inpatient cells and full-cohort fit summaries |
+| [results/historical](results/historical) | Earlier fits, same-mask comparison tables and the separate early experiment with a different mask |
+| [web](web) | HTML templates consumed by the builder |
+| [presentation/six_methods.qmd](presentation/six_methods.qmd) | Current presentation source |
+| [data/demo](data/demo) | Public demo subset, upstream notices and checksums |
+
+The five-method notebook, five-method presentation and supplementary seven- and nine-method notebooks are earlier analyses. Current results are under `results/benchmark` and `results/original`.
+
+## Reproduce
+
+From the repository root, use R with Pandoc, Python 3.7 or newer, and Quarto for the slides. The fit scripts default to the included hospital tables. Set `MIMIC_HOSP_DIR` to an absolute directory to override that location.
+
+```sh
+Rscript -e 'install.packages(c("data.table","R.utils","ggplot2","knitr","rmarkdown","loo","posterior"), repos="https://cloud.r-project.org")'
+Rscript --vanilla scripts/fit_original.R
+Rscript --vanilla scripts/fit_benchmark.R
+python3 scripts/build_explorer.py
+quarto render presentation/six_methods.qmd
+```
+
+To rebuild only the two explorers from the shipped results, run the Python command alone. The benchmark runner renders the analysis report and writes the CSV outputs. Historical comparisons are snapshots of earlier runs. For a source-data integrity check:
+
+```sh
+(cd data/demo && shasum -a 256 -c SHA256SUMS.txt)
+```
+
+## Attribution
+
+MIMIC-IV Clinical Database Demo v2.2 is openly available under ODbL 1.0. The source and derived databases in this repository carry that license. Keep the notices and downloadable CSVs with the explorer when sharing it. [Dataset and redistribution notice](DATA_NOTICE.md) · [PhysioNet release](https://physionet.org/content/mimic-iv-demo/2.2/)
+
+The Gaussian matrix-model framework builds on Lachos, Tomarchio, Punzo and Ingrassia (2025). The project adds AR(1) temporal structure and a Monte Carlo fitting implementation. The six-method notebook gives the model specifications, priors and scoring details. [Statistical methodology](https://doi.org/10.1007/s11222-025-10575-0)
